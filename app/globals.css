@@ -1,49 +1,104 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html {
-  height: 100%;
-}
+/* Base styles follow the Kolaborate globals.css (trimmed to what this app uses). */
 
 html,
 body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  font-family: var(--font-poppins), sans-serif;
+  line-height: 1.5;
+  color: #424242;
+  background-color: #f7f7f7;
 }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 26%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 26%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 26%;
+    --primary: 125 54% 35%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 128 46% 92%;
+    --secondary-foreground: 125 54% 35%;
+    --muted: 0 0% 95%;
+    --muted-foreground: 0 0% 46%;
+    --accent: 0 0% 95%;
+    --accent-foreground: 0 0% 26%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 125 54% 35%;
+    --radius: 0.5rem;
+  }
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply text-foreground;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p {
+    @apply font-poppins;
+  }
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+@layer components {
+  .input-field {
+    @apply w-full px-4 py-2 border border-gray-300 rounded-md bg-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand_green focus:border-brand_green transition-colors;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  /* Scalloped tear along the bottom of the till slip. Put shadows on a
+     wrapper (filter: drop-shadow) since the mask clips box-shadow. */
+  .slip-edge {
+    --scallop: 5px;
+    padding-bottom: calc(var(--scallop) + 1.25rem);
+    -webkit-mask:
+      radial-gradient(var(--scallop) at 50% calc(100% - var(--scallop)), #000 98%, #0000 101%) 50% 100% /
+        calc(2.4 * var(--scallop)) calc(2 * var(--scallop)) repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--scallop)) no-repeat;
+    mask:
+      radial-gradient(var(--scallop) at 50% calc(100% - var(--scallop)), #000 98%, #0000 101%) 50% 100% /
+        calc(2.4 * var(--scallop)) calc(2 * var(--scallop)) repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--scallop)) no-repeat;
+  }
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Breakfast Board
 
-## Getting Started
+Office breakfast orders. Employees use `/`, Emma uses `/emma`. No login.
+Amounts are whole UGX. Days follow Kampala time (EAT, UTC+3).
 
-First, run the development server:
+## How the money works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+When Emma marks an order delivered:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+    change due = cash given + previous balance − order total
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+He enters the change he actually handed over. Whatever wasn't handed over
+becomes the person's new balance: credit if positive, debt if negative.
+This logic is in `convex/model/ledger.ts`, and the tests are in `tests/`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run locally
 
-## Learn More
+    npm install
+    npx convex dev      # first run: log in and create the project
+    npm run dev         # second terminal
 
-To learn more about Next.js, take a look at the following resources:
+## Checks
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+    npm test            # unit tests (ledger, dates, money)
+    npx tsc --noEmit
+    npm run lint
+    npm run build
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Notifications
 
-## Deploy on Vercel
+Emma gets an alert when someone places, changes or cancels an order. Employees
+get one when Emma buys their order, edits its price, or delivers it. Open pages
+show the same messages as toasts. Each device opts in once with
+"Turn on alerts" (Emma) or "Turn on notifications" (employees). iPhones and iPads
+must add the app to the Home Screen first (iOS 16.4+).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Text is in `convex/model/notify.ts` (tested in `tests/notify.test.ts`); sending
+is `convex/notifications.ts` + `convex/pushSend.ts`; the service worker is
+`public/sw.js`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Setup needs a VAPID key pair (`npx web-push generate-vapid-keys`):
+
+| Where | Variable | Value |
+|---|---|---|
+| `.env.local` / Vercel | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | public key |
+| Convex | `VAPID_PUBLIC_KEY` | public key |
+| Convex | `VAPID_PRIVATE_KEY` | private key (never in the browser) |
+| Convex | `VAPID_SUBJECT` | `mailto:you@example.com` or an https URL (not localhost) |
+
+    npx convex env set VAPID_SUBJECT mailto:you@example.com
+    npx convex env set --prod VAPID_PUBLIC_KEY ...   # and the other two, for production
+
+Until all three Convex values are set, alerts are recorded and shown in-app but
+no push is sent (the Convex logs say so).
+
+## Deploy (Vercel)
+
+1. `npx convex deploy` creates the production Convex deployment.
+2. In Vercel, set the build command to `npx convex deploy --cmd 'npm run build'`
+   and add `CONVEX_DEPLOY_KEY` (from the Convex dashboard).
