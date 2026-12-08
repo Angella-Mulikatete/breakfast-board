@@ -1,8 +1,9 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { itemValidator } from "./schema";
 import {
+  assertCashCovers,
   changeDue,
   cleanItems,
   itemsTotal,
@@ -12,6 +13,7 @@ import {
   type Item,
 } from "./model/ledger";
 import { kampalaDate } from "../lib/dates";
+import { splitToday } from "./model/today";
 import { notify, notifyPerson } from "./notifications";
 import {
   EMMA,
@@ -36,12 +38,6 @@ function guard<T>(fn: () => T): T {
   }
 }
 
-function assertCash(cashGiven: number) {
-  if (!Number.isInteger(cashGiven) || cashGiven < 0) {
-    fail("Cash given must be a whole number of shillings, 0 or more");
-  }
-}
-
 async function findOrCreatePerson(ctx: MutationCtx, rawName: string) {
   const key = nameKey(rawName);
   if (!key) fail("Enter your name");
@@ -60,6 +56,15 @@ async function currentChange(ctx: MutationCtx, order: { personId: Id<"people">; 
   return changeDue({ cashGiven: order.cashGiven, total: order.total, previousBalance: person?.balance ?? 0 });
 }
 
+/** A person's orders for a day, newest first (a handful at most). */
+async function ordersOn(ctx: QueryCtx, personId: Id<"people">, date: string) {
+  return await ctx.db
+    .query("orders")
+    .withIndex("by_person_date", (q) => q.eq("personId", personId).eq("date", date))
+    .order("desc")
+    .take(20);
+}
+
 async function loadOrder(ctx: MutationCtx, orderId: Id<"orders">) {
   const order = await ctx.db.get(orderId);
   if (!order) fail("Order not found");
@@ -68,22 +73,23 @@ async function loadOrder(ctx: MutationCtx, orderId: Id<"orders">) {
 
 // ---------- Employee ----------
 
-/** Places today's order, or updates it if Emma hasn't bought it yet. */
+/**
+ * Places an order, or updates today's open one if Emma hasn't bought it yet.
+ * Once an order is delivered, the next call starts a new order.
+ */
 export const place = mutation({
   args: { name: v.string(), items: v.array(itemValidator), cashGiven: v.number() },
   handler: async (ctx, args) => {
     const items = guard(() => cleanItems(args.items));
-    assertCash(args.cashGiven);
+    const total = itemsTotal(items);
+    guard(() => assertCashCovers({ cashGiven: args.cashGiven, total }));
     const personId = await findOrCreatePerson(ctx, args.name);
     const date = kampalaDate();
-    const fields = { items, total: itemsTotal(items), cashGiven: args.cashGiven };
+    const fields = { items, total, cashGiven: args.cashGiven };
 
-    const existing = await ctx.db
-      .query("orders")
-      .withIndex("by_person_date", (q) => q.eq("personId", personId).eq("date", date))
-      .unique();
+    const { current: existing } = splitToday(await ordersOn(ctx, personId, date));
     if (existing && existing.status !== "ordered") {
-      fail("Emma has already bought your order, so it can't be changed. Ask him directly.");
+      fail("Emma has already bought your order. You can order again once it's delivered.");
     }
     const person = await ctx.db.get(personId);
     await notify(ctx, EMMA, orderPlaced({ name: person?.name ?? args.name, ...fields, updated: !!existing }));
@@ -95,7 +101,7 @@ export const place = mutation({
   },
 });
 
-/** The given person's order for a day, with their current balance. */
+/** The person's order in progress today, their last delivered one, and their balance. */
 export const mine = query({
   args: { name: v.string(), date: v.string() },
   handler: async (ctx, { name, date }) => {
@@ -106,11 +112,40 @@ export const mine = query({
       .withIndex("by_nameKey", (q) => q.eq("nameKey", key))
       .unique();
     if (!person) return null;
-    const order = await ctx.db
-      .query("orders")
-      .withIndex("by_person_date", (q) => q.eq("personId", person._id).eq("date", date))
+    const { current, lastDelivered } = splitToday(await ordersOn(ctx, person._id, date));
+    return { order: current, lastDelivered, balance: person.balance };
+  },
+});
+
+/** A person's most recent orders (newest first, up to ~2 months) and current balance. */
+export const history = query({
+  args: { name: v.string() },
+  handler: async (ctx, { name }) => {
+    const key = nameKey(name);
+    if (!key) return null;
+    const person = await ctx.db
+      .query("people")
+      .withIndex("by_nameKey", (q) => q.eq("nameKey", key))
       .unique();
-    return { order, balance: person.balance };
+    if (!person) return null;
+    const orders = await ctx.db
+      .query("orders")
+      .withIndex("by_person_date", (q) => q.eq("personId", person._id))
+      .order("desc")
+      .take(60);
+    return {
+      balance: person.balance,
+      orders: orders.map((o) => ({
+        _id: o._id,
+        date: o.date,
+        items: o.items,
+        total: o.total,
+        cashGiven: o.cashGiven,
+        status: o.status,
+        changeGiven: o.delivery?.changeGiven,
+        newBalance: o.delivery?.newBalance,
+      })),
+    };
   },
 });
 

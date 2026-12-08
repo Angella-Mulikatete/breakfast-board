@@ -11,6 +11,7 @@ export function Slip({
   cash,
   balance,
   stamp,
+  settled,
   showItemsOnMobile,
 }: {
   name: string;
@@ -19,6 +20,8 @@ export function Slip({
   cash: number | null;
   balance: number;
   stamp?: string;
+  /** After delivery: what was actually handed back and what's left with Emma. */
+  settled?: { changeGiven: number; newBalance: number };
   /** The order form already lists items on phones, so its slip skips them there. */
   showItemsOnMobile?: boolean;
 }) {
@@ -67,19 +70,39 @@ export function Slip({
         </dl>
         <Rule />
 
-        <div className="flex items-baseline justify-between gap-3" aria-live="polite">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">
-            {owes ? "You'll owe Emma" : "Your change"}
-          </span>
-          <span
-            className={cn(
-              "text-2xl font-semibold tabular-nums sm:text-3xl",
-              due === null ? "text-muted-foreground" : owes ? "text-amber-700" : "text-primary",
+        {settled ? (
+          <>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">Change you got</span>
+              <span className="text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
+                {formatAmount(settled.changeGiven)}
+              </span>
+            </div>
+            {settled.newBalance !== 0 && (
+              <dl className="mt-1.5">
+                {settled.newBalance > 0 ? (
+                  <SlipLine label="Kept by Emma" value={formatAmount(settled.newBalance)} />
+                ) : (
+                  <SlipLine label="You owe Emma" value={formatAmount(-settled.newBalance)} warn />
+                )}
+              </dl>
             )}
-          >
-            {due === null ? "—" : formatAmount(Math.abs(due))}
-          </span>
-        </div>
+          </>
+        ) : (
+          <div className="flex items-baseline justify-between gap-3" aria-live="polite">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em]">
+              {owes ? "You'll owe Emma" : "Your change"}
+            </span>
+            <span
+              className={cn(
+                "text-2xl font-semibold tabular-nums sm:text-3xl",
+                due === null ? "text-muted-foreground" : owes ? "text-amber-700" : "text-primary",
+              )}
+            >
+              {due === null ? "—" : formatAmount(Math.abs(due))}
+            </span>
+          </div>
+        )}
       </section>
     </div>
   );

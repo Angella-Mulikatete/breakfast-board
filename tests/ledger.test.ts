@@ -6,6 +6,7 @@ import {
   settle,
   undoSettle,
   itemsTotal,
+  assertCashCovers,
 } from "../convex/model/ledger";
 
 describe("itemsTotal", () => {
@@ -98,5 +99,20 @@ describe("nameKey", () => {
   it("ignores case and extra spaces", () => {
     expect(nameKey("  Angella   Nakato ")).toBe("angella nakato");
     expect(nameKey("ANGELLA nakato")).toBe("angella nakato");
+  });
+});
+
+describe("assertCashCovers", () => {
+  it("allows cash equal to or above the total", () => {
+    expect(() => assertCashCovers({ cashGiven: 2000, total: 2000 })).not.toThrow();
+    expect(() => assertCashCovers({ cashGiven: 5000, total: 2000 })).not.toThrow();
+  });
+
+  it("rejects cash below the total", () => {
+    expect(() => assertCashCovers({ cashGiven: 1500, total: 2000 })).toThrow("Cash must cover your total of UGX 2,000");
+  });
+
+  it("rejects amounts that aren't whole shillings", () => {
+    expect(() => assertCashCovers({ cashGiven: 2000.5, total: 2000 })).toThrow("whole number");
   });
 });

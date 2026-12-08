@@ -11,14 +11,17 @@ import { ItemsEditor } from "@/components/items-editor";
 import { Slip } from "@/components/slip";
 import { formatShortDate } from "@/lib/dates";
 import { itemsFromRows, rowsFromItems, rowsTotal } from "@/lib/items";
-import { parseUGX } from "@/lib/money";
+import { formatAmount, parseUGX } from "@/lib/money";
 import { errorMessage } from "@/lib/utils";
-import { cashValue, initialCash } from "@/lib/cash";
+import { cashError, cashValue, initialCash } from "@/lib/cash";
 import { CashPicker } from "./cash-picker";
 import type { usePush } from "@/lib/use-push";
 import { NotifyBanner } from "./notify-banner";
+import { HistoryButton } from "./payment-history";
 import { Eyebrow, Greeting, Shell } from "./shell";
 import { Steps } from "./steps";
+import { Tracker } from "./tracker";
+import { DeliveredCard } from "./delivered-card";
 
 type Errors = { items?: string; cash?: string; form?: string };
 
@@ -27,6 +30,8 @@ export function OrderScreen({
   name,
   today,
   order,
+  lastDelivered,
+  onSeeReceipt,
   balance,
   onSignOut,
   push,
@@ -34,6 +39,8 @@ export function OrderScreen({
   name: string;
   today: string;
   order: Doc<"orders"> | null;
+  lastDelivered: Doc<"orders"> | null;
+  onSeeReceipt: () => void;
   balance: number;
   onSignOut: () => void;
   push: ReturnType<typeof usePush>;
@@ -60,11 +67,10 @@ export function OrderScreen({
     const items = itemsFromRows(rows);
     const next: Errors = {};
     if (typeof items === "string") next.items = items;
-    if (paid === null) {
-      next.cash = cash.other ? "Enter the amount in whole shillings." : "Pick how much cash you gave Emma, or Pay later.";
-    }
+    const cashProblem = cashError(cash, total);
+    if (cashProblem) next.cash = cashProblem;
     setErrors(next);
-    if (typeof items === "string" || paid === null) return;
+    if (typeof items === "string" || cashProblem || paid === null) return;
 
     setSaving(true);
     try {
@@ -92,9 +98,11 @@ export function OrderScreen({
       steps={<Steps steps={[{ label: "Name" }, { label: "Order and pay" }, { label: "Track" }]} current={1} row />}
     >
       <form onSubmit={submit} noValidate className="w-full max-w-2xl">
+        {order && <Tracker placedAt={order._creationTime} className="mb-8" />}
+        {!order && lastDelivered && <DeliveredCard order={lastDelivered} onSeeReceipt={onSeeReceipt} />}
         <Eyebrow>Step 2 of 3</Eyebrow>
         <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          {order ? "Your order" : "What would you like?"}
+          {order ? "Your order" : lastDelivered ? "Want anything else?" : "What would you like?"}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">Add each item with its price at the shop.</p>
 
@@ -113,7 +121,10 @@ export function OrderScreen({
         </div>
 
         <h3 className="mt-10 text-xl font-bold tracking-tight sm:text-2xl">Cash you gave Emma</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Your change updates on the slip as you go.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {total > 0 ? `At least your total of UGX ${formatAmount(total)}. ` : "Required. "}
+          Your change updates on the slip as you go.
+        </p>
         <CashPicker
           cash={cash}
           total={total}
@@ -158,6 +169,7 @@ export function OrderScreen({
             )}
           </div>
           {order && <NotifyBanner push={push} className="mt-6" />}
+          <HistoryButton name={name} today={today} className="mt-6" />
         </div>
       </form>
     </Shell>

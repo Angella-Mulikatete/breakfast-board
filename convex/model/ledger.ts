@@ -30,6 +30,14 @@ export function cleanItems(items: Item[]): Item[] {
   return cleaned;
 }
 
+/** The cash handed over must be whole shillings and cover the order total. */
+export function assertCashCovers(args: { cashGiven: number; total: number }) {
+  assertWholeNonNegative(args.cashGiven, "Cash given");
+  if (args.cashGiven < args.total) {
+    throw new Error(`Cash must cover your total of UGX ${args.total.toLocaleString("en-US")}`);
+  }
+}
+
 /**
  * What Emma should hand back. Negative means the person still owes money.
  */

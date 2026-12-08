@@ -10,6 +10,7 @@
 
 import type * as model_ledger from "../model/ledger.js";
 import type * as model_notify from "../model/notify.js";
+import type * as model_today from "../model/today.js";
 import type * as notifications from "../notifications.js";
 import type * as orders from "../orders.js";
 import type * as pushSend from "../pushSend.js";
@@ -23,6 +24,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   "model/ledger": typeof model_ledger;
   "model/notify": typeof model_notify;
+  "model/today": typeof model_today;
   notifications: typeof notifications;
   orders: typeof orders;
   pushSend: typeof pushSend;
